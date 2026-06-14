@@ -74,9 +74,13 @@ function dedupeTerms(candidates) {
     // Canonical spelling: among distinct spellings, the sort-first one. Uppercase
     // sorts before lowercase, so "Reservation" wins over "reservation".
     const name = [...g.names].sort(strcmp)[0] || "";
-    // Union of shades: distinct definitions, deterministically ordered, joined.
-    const definition = [...g.defs].sort(strcmp).join(" ");
-    terms.push({ name, definition, cluster: dominantCluster(g.clusters) });
+    // Union of shades: distinct definitions, deterministically ordered. `shades`
+    // is carried so synthesizeConcepts can validate each shade independently (a
+    // single dirty shade must not contaminate and reject the clean ones);
+    // `definition` is the full join for callers that want the unioned text.
+    const shades = [...g.defs].sort(strcmp);
+    const definition = shades.join(" ");
+    terms.push({ name, definition, cluster: dominantCluster(g.clusters), shades });
   }
   terms.sort((a, b) => strcmp(termKey(a.name), termKey(b.name)));
   return terms;
@@ -265,9 +269,18 @@ function synthesizeConcepts(candidates) {
   const terms = [];
   const rejected = [];
   for (const t of merged) {
-    const v = validateGlossaryDiscipline(t);
-    if (v.ok) terms.push(t);
-    else rejected.push({ name: t.name, definition: t.definition, violations: v.violations });
+    // Validate each shade independently, keeping the clean ones — a single dirty
+    // shade (one extractor leaked a digit, code identifier, path, or link) must
+    // not contaminate and drop the clean shades of the same term (R7 without
+    // over-rejection). A dirty NAME contaminates every shade, so the term is
+    // rejected outright; if no shade survives, the term has no valid definition.
+    const shades = Array.isArray(t.shades) && t.shades.length ? t.shades : [t.definition];
+    const cleanShades = shades.filter((s) => validateGlossaryDiscipline({ name: t.name, definition: s }).ok);
+    if (cleanShades.length === 0) {
+      rejected.push({ name: t.name, definition: t.definition, violations: validateGlossaryDiscipline(t).violations });
+    } else {
+      terms.push({ name: t.name, definition: cleanShades.join(" "), cluster: t.cluster });
+    }
   }
   const clusters = clusterAndOrder(terms);
   const body = injectPreamble(renderEntries(clusters));

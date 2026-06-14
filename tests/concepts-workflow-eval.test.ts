@@ -154,3 +154,10 @@ describe("no-silent-removal diff — exact on a planted current file (R6)", () =
 // no-silent-removal diff (R6) is precisely what makes a high-recall draft safe:
 // the orchestrator surfaces every add/remove/change for human review before
 // writing, so variance in the long tail never silently loses curated vocabulary.
+//
+// NOTE — the recorded rejection counts (27 / 25 / 33) predate the per-shade
+// glossary-validation fix (Tier-2 review finding #3): validation now runs on each
+// shade independently, so a term with one dirty shade keeps its clean shades
+// instead of being dropped whole. The fix strictly REDUCES false rejections and
+// leaves every contract proven above intact (R3 critic-fires, R6 no-silent-
+// removal, no-silent-empty, envelope shape) — it does not warrant a live re-run.

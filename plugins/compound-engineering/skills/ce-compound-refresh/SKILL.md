@@ -50,8 +50,10 @@ The workflow is **side-effect-free** — it returns the rebuilt body and a term-
    - `current_concepts_text` — the text from step 1, or `""`.
    - `run_id` — from step 2.
 5. The workflow returns `{ status, body, candidates, clusters, diff: { added, removed, changed }, rejected, counts, run_id }`. Apply it centrally:
-   - **Surface `diff.removed` and `diff.changed` before writing — never a silent destructive rebuild (R6).** `diff.removed` are curated entries present in the current file but absent from the rebuild; `diff.changed` are redefined entries. In interactive mode, confirm each removal/change with the user; in headless mode, report them as recommendations and **do not delete** curated entries — re-add any worth keeping. The preamble explicitly permits direct human edits, so the comprehensive rebuild must not nuke hand-curated vocabulary.
-   - Write the returned `body` to `CONCEPTS.md`.
+   - **Reconcile removals BEFORE writing — never a silent destructive rebuild (R6).** `diff.removed` are curated entries present in the current file but absent from the rebuild; `diff.changed` are redefined entries. The returned `body` already excludes every `diff.removed` entry, so writing it verbatim *is* the deletion — do not write the raw body when `diff.removed` is non-empty. Instead:
+     - **Headless:** re-inject every `diff.removed` entry into the body before writing (the conservative default — never drop hand-curated vocabulary without a human), and report the removals and `diff.changed` as recommendations in the report for a human to prune later.
+     - **Interactive:** confirm each removal and change with the user; re-inject the entries they choose to keep, and drop only the removals they explicitly confirm. The preamble permits direct human edits, so the comprehensive rebuild must not nuke hand-curated vocabulary.
+   - Write the **reconciled** `CONCEPTS.md` — the rebuilt body with kept-curated entries re-injected per the rule above, never the raw `body` when `diff.removed` is non-empty.
    - If `status` is `degraded` (an extractor failed, or the completeness-critic failed), surface `counts.extractor_failures` / `counts.critic_failed`; a degraded rebuild may be missing terms and must not be reported as comprehensive.
    - Note any `counts.rejected` glossary-discipline rejections in the report.
 6. Run the **Discoverability Check** and commit via **Phase 5**.

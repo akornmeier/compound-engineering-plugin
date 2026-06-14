@@ -61,6 +61,15 @@ describe("dedupeTerms unions shades (R5)", () => {
     ])
     expect(terms.length).toBe(2)
   })
+
+  test("dominantCluster tie-breaks alphabetically (deterministic guarantee)", () => {
+    const terms = dedupeTerms([
+      { name: "Term", definition: "shade one", cluster: "Zeta" },
+      { name: "Term", definition: "shade two", cluster: "Alpha" },
+    ])
+    expect(terms.length).toBe(1)
+    expect(terms[0].cluster).toBe("Alpha")
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -239,5 +248,32 @@ describe("synthesizeConcepts composes the deterministic pipeline", () => {
     expect(synth.terms).toEqual([])
     expect(synth.body.split(CONCEPTS_PREAMBLE).length - 1).toBe(1)
     expect(synth.body).not.toContain("###")
+  })
+
+  test("a term with one dirty shade keeps its clean shades (no contamination, R7)", () => {
+    const synth = synthesizeConcepts([
+      { name: "Widget", definition: "A reusable unit of UI composition.", cluster: "UI" },
+      { name: "Widget", definition: "Configured with a timeout of 30 seconds.", cluster: "UI" },
+    ])
+    const widget = synth.terms.find((t) => t.name === "Widget")
+    expect(widget).toBeDefined()
+    expect(widget!.definition).toContain("A reusable unit of UI composition.")
+    expect(widget!.definition).not.toContain("30") // the dirty shade is dropped, not merged in
+    expect(synth.rejected.map((r) => r.name)).not.toContain("Widget")
+  })
+
+  test("a term whose every shade violates discipline is still rejected", () => {
+    const synth = synthesizeConcepts([
+      { name: "Widget", definition: "Built by widgetFactory() each render.", cluster: "UI" },
+      { name: "Widget", definition: "Timeout is 30 seconds.", cluster: "UI" },
+    ])
+    expect(synth.terms.map((t) => t.name)).not.toContain("Widget")
+    expect(synth.rejected.map((r) => r.name)).toContain("Widget")
+  })
+
+  test("terms with no cluster hint render flat — ### entries with no ## cluster heading", () => {
+    const synth = synthesizeConcepts([{ name: "Solo", definition: "A term with no cluster hint.", cluster: "" }])
+    expect(synth.body).toContain("### Solo")
+    expect(synth.body).not.toMatch(/^## /m) // no cluster heading; only `# Concepts` and `### Solo`
   })
 })

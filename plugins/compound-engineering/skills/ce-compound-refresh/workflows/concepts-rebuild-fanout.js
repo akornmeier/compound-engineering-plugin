@@ -229,9 +229,8 @@ const firstPass = synthesizeConcepts(rawCandidates);
 // ---- completeness critic ---------------------------------------------------
 phase("Completeness");
 
-let criticAdditions = [];
 let criticFailed = false;
-criticAdditions = await agent(criticPrompt(firstPass.terms.map((t) => t.name)), {
+const criticAdditions = await agent(criticPrompt(firstPass.terms.map((t) => t.name)), {
   label: "completeness-critic",
   phase: "Completeness",
   model: "sonnet",
