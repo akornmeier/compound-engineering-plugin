@@ -112,10 +112,45 @@ describe("no-silent-removal diff — exact on a planted current file (R6)", () =
 //   - Across N trials, >=75% of unique core-noun terms appear in all N trials
 //     (ranged, not exact — synthesis is model-mediated).
 //
-// RECORDED — (PENDING live dispatch)
+// RECORDED — N=3 live trials, 2026-06-14, against the committed
+// concepts-rebuild-fanout.generated.js (real Workflow dispatch, real subagents):
 //
-//   | trial | current file | agents | subagent_tokens | status | terms | critic adds | diff (a/c/r) |
-//   |-------|--------------|--------|-----------------|--------|-------|-------------|--------------|
-//   | t1    | current      |        |                 |        |       |             |              |
-//   | t2    | current      |        |                 |        |       |             |              |
-//   | t3    | empty (boot) |        |                 |        |       |             |              |
+//   | trial | current file | agents | subagent_tokens | status   | terms | critic adds | rejected | diff (a/c/r)  |
+//   |-------|--------------|--------|-----------------|----------|-------|-------------|----------|--------------|
+//   | t1    | current      | 9      | 655,029         | complete | 90    | 7           | 27       | +76 / ~14 / -14 |
+//   | t2    | current      | 9      | 633,644         | complete | 70    | 4           | 25       | +57 / ~13 / -15 |
+//   | t3    | empty (boot) | 9      | 699,489         | complete | 85    | 5           | 33       | +85 / ~0  / -0  |
+//
+// Live-boundary contracts — all held on every trial:
+//   - args parsed (run_id populated, never the silent default); subsystems consumed.
+//   - agents actually executed (non-zero subagent_tokens; 8/8 subsystems produced
+//     candidates — no silent empty run), default workflow subagent on sonnet.
+//   - no swallowed dispatch errors (extractor_failures 0; critic_failed false).
+//   - run_id populated; envelope matched the documented shape {status, body,
+//     candidates, clusters, diff, rejected, counts, run_id}.
+//
+// Acceptance assertions — all held on every trial:
+//   - status complete; rebuilt body carried the canonical preamble and was
+//     non-empty (70-90 terms) — not an empty silent run.
+//   - the completeness-critic fired and its additions are traceable
+//     (counts.critic_additions 7 / 4 / 5), never silently skipped (R3).
+//   - NO SILENT REMOVAL (R6): on the current-file trials the diff surfaced every
+//     curated entry the rebuild did not reproduce (14 / 15 removed, e.g. Learning,
+//     Skill, Converter, Pipeline, Bundle) — reported, never dropped. The bootstrap
+//     trial (empty current) returned all-added (85) with 0 removed and 0 changed —
+//     no false-positive removal.
+//   - glossary discipline (R7): the deterministic backstop rejected 27 / 25 / 33
+//     code-identifiers, file paths, and config numbers the extractors leaked
+//     (e.g. ClaudeAgent, agentMode, AGENTS.md), keeping them out of the body.
+//
+// FINDING — high-recall extractors, stable core, safe by diff. Each trial surfaced
+// 70-90 terms (the comprehensive rebuild C0 targets — 2-3x the ~30-term
+// incrementally-accreted file, which is the completeness gap the plan set out to
+// close). 33 core nouns appeared in ALL three trials (the stable central
+// vocabulary: agent, plugin, command, hook, mcp server, marketplace, lossy
+// mapping, capture pr, drift event, drift rate, live boundary, headless mode,
+// requirements document, ...). The peripheral long tail varies run-to-run — this
+// is the model-mediated variance the plan flagged as "ranged, not exact." The
+// no-silent-removal diff (R6) is precisely what makes a high-recall draft safe:
+// the orchestrator surfaces every add/remove/change for human review before
+// writing, so variance in the long tail never silently loses curated vocabulary.
