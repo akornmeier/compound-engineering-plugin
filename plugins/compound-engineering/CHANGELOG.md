@@ -9,6 +9,22 @@ All notable changes to the compound-engineering plugin will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.13.0](https://github.com/akornmeier/compound-engineering-plugin/compare/compound-engineering-v3.12.0...compound-engineering-v3.13.0) (2026-06-14)
+
+
+### Features
+
+* **compound-refresh:** add classify-rollup canonical module (U1) ([596f742](https://github.com/akornmeier/compound-engineering-plugin/commit/596f742a78f3a101868dd9d073796a5752743608))
+* **compound-refresh:** corpus-audit dynamic workflow for broad-scope headless refresh ([f80d4f3](https://github.com/akornmeier/compound-engineering-plugin/commit/f80d4f35076c020165fef7c8230be2d4234e3f3c))
+* **compound-refresh:** wire corpus-audit workflow behind broad-scope headless guard ([8f226c4](https://github.com/akornmeier/compound-engineering-plugin/commit/8f226c432424208ab1b4d11f84e1f1c8213ceed6))
+
+
+### Bug Fixes
+
+* **compound-refresh:** close evidence fail-open + safeName artifact collision ([#29](https://github.com/akornmeier/compound-engineering-plugin/issues/29)) ([c4cfd36](https://github.com/akornmeier/compound-engineering-plugin/commit/c4cfd36a0e63799bf857a0ed6cdc5bf95308f9ef))
+* **compound-refresh:** close fail-open gaps in corpus-audit coverage (Tier 2 review) ([84eacbc](https://github.com/akornmeier/compound-engineering-plugin/commit/84eacbc39239aff05562fd6be6c8582ca4773e70))
+* **compound-refresh:** key contradiction loop termination on doc-pairs, not facets ([d31086e](https://github.com/akornmeier/compound-engineering-plugin/commit/d31086e5a1b3f0586b8be0752239a736bfbbfb20))
+
 ## [3.12.0](https://github.com/akornmeier/compound-engineering-plugin/compare/compound-engineering-v3.11.0...compound-engineering-v3.12.0) (2026-06-13)
 
 
