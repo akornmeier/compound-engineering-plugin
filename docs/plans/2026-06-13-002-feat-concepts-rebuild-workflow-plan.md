@@ -1,7 +1,7 @@
 ---
 title: "feat: CONCEPTS.md rebuild dynamic workflow in ce-compound-refresh"
 type: feat
-status: active
+status: completed
 date: 2026-06-13
 origin: docs/dynamic-workflows-opportunity-map.md
 ---

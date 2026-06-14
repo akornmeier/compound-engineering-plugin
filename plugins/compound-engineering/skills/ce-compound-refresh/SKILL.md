@@ -35,6 +35,52 @@ If invoked specifically to create or bootstrap `CONCEPTS.md` (e.g., "create a CO
 
 In headless mode there is no user to ask: default to the refresh cycle (vocabulary is seeded and reconciled within Phase 4.5 regardless) and note in the report that a standalone repo-wide bootstrap was not run.
 
+### Workflow acceleration (repo-wide rebuild)
+
+Behind **option 1 (Create CONCEPTS.md)** above, when the **Workflow tool is available** (Claude Code), run the repo-wide rebuild as a dynamic workflow instead of seeding in prose — one extractor per repo subsystem and a completeness-critic pass run in the workflow runtime, so only the rebuilt body and its diff enter this orchestrator's context. This is also the **cross-platform guard**: on targets without the Workflow tool (Codex, Gemini, etc.), ignore this subsection and run the prose rebuild below.
+
+The workflow is **side-effect-free** — it returns the rebuilt body and a term-level diff against the current file; this orchestrator surfaces removals, writes `CONCEPTS.md`, runs the Discoverability Check, and commits (the runtime has no filesystem).
+
+1. Resolve the subsystem globs (the maintained list below) and read the current `CONCEPTS.md` text — pass `""` when the file does not yet exist (the bootstrap-create case).
+2. Mint a path-safe `run_id` (`[A-Za-z0-9_-]+`) in this orchestrator's context (the Workflow runtime cannot mint one — `Date.now()` throws there).
+3. Read `workflows/concepts-rebuild-fanout.generated.js` (co-located; resolved relative to this skill).
+4. Invoke the Workflow tool with `script` set to that file's contents and `args`:
+   - `subsystems` — the `[{ name, globs }]` list below (globs, **not** contents: the runtime has no filesystem; the dispatched agents Read their own files).
+   - `vocab_rules_path` — the **absolute** path to this skill's `references/concepts-vocabulary.md`, resolved from the skill's base directory (the dispatched agents Read it from the user's working directory, so a bare `references/...` path would not resolve).
+   - `current_concepts_text` — the text from step 1, or `""`.
+   - `run_id` — from step 2.
+5. The workflow returns `{ status, body, candidates, clusters, diff: { added, removed, changed }, rejected, counts, run_id }`. Apply it centrally:
+   - **Reconcile removals BEFORE writing — never a silent destructive rebuild (R6).** `diff.removed` are curated entries present in the current file but absent from the rebuild; `diff.changed` are redefined entries. The returned `body` already excludes every `diff.removed` entry, so writing it verbatim *is* the deletion — do not write the raw body when `diff.removed` is non-empty. Instead:
+     - **Headless:** re-inject every `diff.removed` entry into the body before writing (the conservative default — never drop hand-curated vocabulary without a human), and report the removals and `diff.changed` as recommendations in the report for a human to prune later.
+     - **Interactive:** confirm each removal and change with the user; re-inject the entries they choose to keep, and drop only the removals they explicitly confirm. The preamble permits direct human edits, so the comprehensive rebuild must not nuke hand-curated vocabulary.
+   - Write the **reconciled** `CONCEPTS.md` — the rebuilt body with kept-curated entries re-injected per the rule above, never the raw `body` when `diff.removed` is non-empty.
+   - If `status` is `degraded` (an extractor failed, or the completeness-critic failed), surface `counts.extractor_failures` / `counts.critic_failed`; a degraded rebuild may be missing terms and must not be reported as comprehensive.
+   - Note any `counts.rejected` glossary-discipline rejections in the report.
+6. Run the **Discoverability Check** and commit via **Phase 5**.
+
+**Subsystems (the fixed fan-out, maintained here).** Bounded and listed explicitly (KTD7); the completeness-critic partially backstops a subsystem added later but not yet listed. Revisit on a major repo restructure.
+
+- **CLI & converters** — `src/**/*.ts`
+- **Plugin agents** — `plugins/compound-engineering/agents/ce-*.md`
+- **Plugin skills** — `plugins/compound-engineering/skills/*/SKILL.md`
+- **Target specs & schemas** — `docs/specs/**/*.md`
+- **Instruction files** — `AGENTS.md`, `plugins/compound-engineering/AGENTS.md`, `src/AGENTS.md`
+- **Marketplace & plugin metadata** — `.claude-plugin/*.json`, `plugins/*/.claude-plugin/plugin.json`
+- **Solutions & plans corpus** — `docs/solutions/**/*.md`, `docs/plans/**/*.md`
+- **Tests & fixtures** — `tests/**/*.ts`
+
+#### Prose fallback (when the Workflow tool is unavailable)
+
+Ignore the subsection above and seed `CONCEPTS.md` with the prose flow in option 1, then apply the SAME deterministic synthesis rules the workflow uses — **do not improvise.** `workflows/concepts-synthesis.js` is the single source of truth; the workflow path and this fallback share it, so they cannot diverge. Apply exactly these rules (the module's):
+
+- **Union of shades (`dedupeTerms`).** A term surfacing from multiple subsystems with different shades of precision is unioned into ONE entry — distinct shades merged, never duplicated and never most-recent-wins.
+- **Glossary-only discipline (`validateGlossaryDiscipline`).** Reject any entry whose name or definition carries a file path, a code identifier (class/function name), a current-config value (threshold/count/enum number — state the behavior, not the number), or a link. The file must stand on its own.
+- **Deterministic clustering + ordering (`clusterAndOrder`).** Cluster terms by their domain grouping and order clusters and within-cluster terms deterministically (by name) — output is a function of content, never extractor return order.
+- **No-silent-removal diff (`diffConcepts`).** Diff the rebuilt body against the current `CONCEPTS.md`: classify every term `added` / `removed` / `changed`. A null/empty current file is the bootstrap-create case (all `added`, nothing `removed`). Surface every `removed`/`changed` entry before writing; never silently drop a curated entry.
+- **Completeness-critic criteria.** After synthesizing the extracted terms, identify CORE domain nouns still MISSING — the stable-central terms a system is built around that rarely surface in a learning yet a new engineer needs to orient. Their definitions re-enter synthesis for the final merge. A skipped critic yields an incomplete map that looks complete; treat a failed critic as `degraded`, never silently complete.
+
+The canonical preamble (`CONCEPTS_PREAMBLE`) and `# Concepts` heading lead the file (see Phase 4.5).
+
 ## Interaction Principles
 
 **These principles apply to interactive mode only. In headless mode, skip all user questions and apply the headless mode rules above.**
