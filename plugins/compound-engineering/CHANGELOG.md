@@ -9,6 +9,13 @@ All notable changes to the compound-engineering plugin will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.13.1](https://github.com/akornmeier/compound-engineering-plugin/compare/compound-engineering-v3.13.0...compound-engineering-v3.13.1) (2026-06-14)
+
+
+### Bug Fixes
+
+* **stage-captures:** tear down worktree before gh pr merge --delete-branch ([#32](https://github.com/akornmeier/compound-engineering-plugin/issues/32)) ([ee3f343](https://github.com/akornmeier/compound-engineering-plugin/commit/ee3f343d4d3ec1ce1014a9bc63320162a43725a8))
+
 ## [3.13.0](https://github.com/akornmeier/compound-engineering-plugin/compare/compound-engineering-v3.12.0...compound-engineering-v3.13.0) (2026-06-14)
 
 
