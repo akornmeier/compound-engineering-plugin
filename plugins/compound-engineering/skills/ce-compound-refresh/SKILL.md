@@ -300,10 +300,11 @@ In **headless mode at broad scope (9+ docs)**, when the **Workflow tool is avail
 The workflow is **side-effect-free** — it classifies and recommends; this orchestrator performs every file write (Update / Consolidate / Delete / stale-mark) and the sequential Replace authoring centrally after the envelope returns.
 
 1. Glob `docs/solutions/` for the in-scope `.md` paths (excluding `README.md` and `_archived/`). Record the count — this is `solutions_file_count`, the corpus size measured **at glob time, before any mutation**.
-2. Mint the run id and date in this orchestrator's context (the Workflow runtime cannot mint a date — `Date.now()` throws there):
+2. Mint the run id and date in this orchestrator's context (the Workflow runtime cannot mint a date — `Date.now()` throws there), and create the scratch dir the dispatched classifiers write their per-doc analysis into (the Workflow runtime has no filesystem, so it cannot create it; the orchestrator reads those files back when applying `grouped.Update`/etc.):
    ```bash
    RUN_ID="corpus-audit-$(date +%Y%m%d-%H%M%S)"
    TODAY=$(date +%F)
+   mkdir -p "/tmp/compound-engineering/ce-compound-refresh/$RUN_ID"
    ```
 3. Read `workflows/corpus-audit-fanout.generated.js` (co-located; resolved relative to this skill).
 4. Invoke the Workflow tool with `script` set to that file's contents and `args`:

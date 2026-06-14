@@ -51,7 +51,7 @@ export const meta = {
 // Deterministic core of ce-compound-refresh's broad-scope corpus audit: verdict
 // normalization, the stale-on-ambiguity safety coercion, the loop-until-dry
 // contradiction-termination predicate, deterministic sort, grouped projection,
-// and contradiction clustering.
+// contradiction clustering, and collision-resistant per-doc artifact naming.
 //
 // Pure module: no Workflow/Agent/filesystem dependencies. It is importable by
 // `bun test` AND designed to be inlined into the dynamic workflow script (the
@@ -105,6 +105,27 @@ function pathOf(raw) {
   return raw && typeof raw.path === "string" ? raw.path.trim() : "";
 }
 
+// Per-doc artifact filename stem. The readable transform (non-filename chars
+// collapsed to `_`) is NOT injective on its own — `docs/solutions/a/b.md` and
+// `docs/solutions/a_b.md` both collapse to `docs_solutions_a_b.md` — so a short
+// deterministic hash of the FULL path is appended. Without it two distinct docs
+// could write to the same artifact file and silently overwrite each other's
+// analysis, and the orchestrator would apply one doc's edits to another.
+function safeName(p) {
+  return p.replace(/[^A-Za-z0-9_.-]+/g, "_") + "-" + fnv1a(p);
+}
+
+// 32-bit FNV-1a, base36. Deterministic (no Date.now/Math.random — Workflow-
+// runtime safe), so the same path always maps to the same artifact file.
+function fnv1a(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
 /**
  * Normalize one raw classifier entry into a record the roll-up can bucket,
  * applying the stale-on-ambiguity coercion (R5) and the fail-closed
@@ -112,7 +133,7 @@ function pathOf(raw) {
  *   { record: "valid", path, verdict, confidence, coerced_from, evidence,
  *     module, tags, problem_type }   — verdict is the EFFECTIVE post-coercion verdict
  *   { record: "failed", path, verdict: "unverifiable" }  — null/failed classifier
- *   { record: "dropped" }            — malformed (bad/missing path, verdict, confidence)
+ *   { record: "dropped" }            — malformed (bad/missing path, verdict, confidence, or evidence)
  */
 function normalizeVerdict(raw) {
   // A failed/null classifier is unverifiable — NEVER silently read as Keep (R6).
@@ -120,8 +141,15 @@ function normalizeVerdict(raw) {
     return { record: "failed", path: pathOf(raw), verdict: "unverifiable" };
   }
 
+  // Schema-contract validation: path, verdict, confidence, AND evidence are all
+  // required by CLASSIFY_SCHEMA. A blank/missing evidence string slips past the
+  // schema (type:string permits "") but is an incomplete record the audit/apply
+  // steps can't act on, so it drops to the same fail-closed bucket as a bad
+  // path/verdict/confidence (forcing `degraded`) rather than being silently
+  // accepted as evidence:"" (R6).
   const path = pathOf(raw);
-  if (!path || !CLASSIFIER_VERDICTS.has(raw.verdict) || !VALID_CONFIDENCE.has(raw.confidence)) {
+  const evidence = typeof raw.evidence === "string" ? raw.evidence.trim() : "";
+  if (!path || !CLASSIFIER_VERDICTS.has(raw.verdict) || !VALID_CONFIDENCE.has(raw.confidence) || !evidence) {
     return { record: "dropped" };
   }
 
@@ -159,7 +187,7 @@ function normalizeVerdict(raw) {
     verdict,
     confidence: raw.confidence,
     coerced_from,
-    evidence: typeof raw.evidence === "string" ? raw.evidence : "",
+    evidence: raw.evidence,
     module: typeof raw.module === "string" ? raw.module : "",
     tags: Array.isArray(raw.tags) ? raw.tags.filter((t) => typeof t === "string") : [],
     problem_type: typeof raw.problem_type === "string" ? raw.problem_type : "",
@@ -325,8 +353,8 @@ function contradictionTermination(state, k = CONTRADICTION_K, cap = CONTRADICTIO
 
 // Assembly inserts classify-rollup.js here, exposing normalizeVerdict,
 // rollupClassifications(verdicts, opts), buildClusters(verdicts),
-// contradictionTermination(state), and the AMBIGUITY_CONFIDENCE_THRESHOLD /
-// CONTRADICTION_K / CONTRADICTION_CAP constants.
+// contradictionTermination(state), safeName(path), and the
+// AMBIGUITY_CONFIDENCE_THRESHOLD / CONTRADICTION_K / CONTRADICTION_CAP constants.
 
 // ---- args ------------------------------------------------------------------
 // The Workflow runtime may deliver `args` as an object OR a JSON string. Parse
@@ -415,10 +443,6 @@ const RUBRIC = [
   "Read the doc's YAML frontmatter and RETURN its module, tags, and problem_type verbatim",
   "(used to cluster docs for the cross-doc contradiction pass).",
 ].join("\n");
-
-function safeName(p) {
-  return p.replace(/[^A-Za-z0-9_.-]+/g, "_");
-}
 
 function classifyPrompt(p) {
   return [

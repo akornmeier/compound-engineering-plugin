@@ -97,13 +97,13 @@ describe("contradiction clustering — the planted pair clusters, others isolate
 
 describe("safety-coercion control — the module never lets a destructive verdict through on ambiguity", () => {
   test("an ambiguous Delete on a fixture doc coerces to stale", () => {
-    const n = normalizeVerdict({ path: P.ambiguous, verdict: "Delete", confidence: 50, module: "fixture-auth" })
+    const n = normalizeVerdict({ path: P.ambiguous, verdict: "Delete", confidence: 50, module: "fixture-auth", evidence: "ambiguous delete signal" })
     expect(n.verdict).toBe("stale")
     expect(n.coerced_from).toBe("Delete")
   })
 
   test("a confident Delete WITHOUT all three auto-delete signals still coerces to stale", () => {
-    const n = normalizeVerdict({ path: P.ambiguous, verdict: "Delete", confidence: 100, implementation_gone: true, domain_gone: true, inbound_links_clear: false })
+    const n = normalizeVerdict({ path: P.ambiguous, verdict: "Delete", confidence: 100, implementation_gone: true, domain_gone: true, inbound_links_clear: false, evidence: "inbound link still present" })
     expect(n.verdict).toBe("stale")
   })
 })

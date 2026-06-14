@@ -47,8 +47,8 @@ export const meta = {
 /* __MERGE_MODULE__ */
 // Assembly inserts classify-rollup.js here, exposing normalizeVerdict,
 // rollupClassifications(verdicts, opts), buildClusters(verdicts),
-// contradictionTermination(state), and the AMBIGUITY_CONFIDENCE_THRESHOLD /
-// CONTRADICTION_K / CONTRADICTION_CAP constants.
+// contradictionTermination(state), safeName(path), and the
+// AMBIGUITY_CONFIDENCE_THRESHOLD / CONTRADICTION_K / CONTRADICTION_CAP constants.
 
 // ---- args ------------------------------------------------------------------
 // The Workflow runtime may deliver `args` as an object OR a JSON string. Parse
@@ -137,10 +137,6 @@ const RUBRIC = [
   "Read the doc's YAML frontmatter and RETURN its module, tags, and problem_type verbatim",
   "(used to cluster docs for the cross-doc contradiction pass).",
 ].join("\n");
-
-function safeName(p) {
-  return p.replace(/[^A-Za-z0-9_.-]+/g, "_");
-}
 
 function classifyPrompt(p) {
   return [

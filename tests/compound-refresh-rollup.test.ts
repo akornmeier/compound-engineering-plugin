@@ -4,6 +4,7 @@ import {
   rollupClassifications,
   buildClusters,
   contradictionTermination,
+  safeName,
   AMBIGUITY_CONFIDENCE_THRESHOLD,
   CONTRADICTION_K,
   CONTRADICTION_CAP,
@@ -144,6 +145,18 @@ describe("normalizeVerdict — failed/malformed classifier entries (R6)", () => 
     const n = normalizeVerdict(DOC({ confidence: 42 }))
     expect(n.record).toBe("dropped")
   })
+
+  test("a verdict with missing evidence is dropped (evidence is schema-required)", () => {
+    // evidence is required by CLASSIFY_SCHEMA and consumed by audit/apply, so an
+    // absent string is a malformed record, never silently accepted as evidence:"".
+    const n = normalizeVerdict(DOC({ evidence: undefined }))
+    expect(n.record).toBe("dropped")
+  })
+
+  test("a verdict with blank/whitespace-only evidence is dropped", () => {
+    expect(normalizeVerdict(DOC({ evidence: "" })).record).toBe("dropped")
+    expect(normalizeVerdict(DOC({ evidence: "   " })).record).toBe("dropped")
+  })
 })
 
 describe("rollupClassifications — fail-closed degraded handling (R6)", () => {
@@ -186,6 +199,20 @@ describe("rollupClassifications — fail-closed degraded handling (R6)", () => {
     )
     expect(rolled.counts.dropped).toBe(1)
     expect(rolled.status).toBe("degraded")
+    expect(rolled.grouped.Keep).toEqual(["docs/solutions/a.md"])
+  })
+
+  test("a verdict with blank evidence is dropped and forces degraded, not a silent group entry", () => {
+    const rolled = rollupClassifications(
+      [
+        DOC({ path: "docs/solutions/a.md", verdict: "Keep" }),
+        DOC({ path: "docs/solutions/b.md", verdict: "Update", evidence: "" }),
+      ],
+      { solutionsFileCount: 2 },
+    )
+    expect(rolled.counts.dropped).toBe(1)
+    expect(rolled.status).toBe("degraded")
+    expect(rolled.grouped.Update).toEqual([]) // the blank-evidence doc never entered a group
     expect(rolled.grouped.Keep).toEqual(["docs/solutions/a.md"])
   })
 })
@@ -336,5 +363,23 @@ describe("exported tuning constants are present for prose-fallback parity", () =
     expect(typeof AMBIGUITY_CONFIDENCE_THRESHOLD).toBe("number")
     expect(CONTRADICTION_K).toBe(2)
     expect(CONTRADICTION_CAP).toBe(5)
+  })
+})
+
+describe("safeName — collision-resistant per-doc artifact naming", () => {
+  test("distinct paths that share a readable stem get distinct filenames", () => {
+    // Both collapse to the same `docs_solutions_a_b.md` readable stem; without
+    // the hash suffix their per-doc artifact files would overwrite each other.
+    expect(safeName("docs/solutions/a/b.md")).not.toBe(safeName("docs/solutions/a_b.md"))
+  })
+
+  test("is deterministic — the same path always maps to the same name", () => {
+    expect(safeName("docs/solutions/x.md")).toBe(safeName("docs/solutions/x.md"))
+  })
+
+  test("yields only filesystem-safe characters and keeps a human-correlatable stem", () => {
+    const name = safeName("docs/solutions/skill-design/example.md")
+    expect(name).toMatch(/^[A-Za-z0-9_.-]+$/)
+    expect(name.startsWith("docs_solutions_skill-design_example.md-")).toBe(true)
   })
 })
