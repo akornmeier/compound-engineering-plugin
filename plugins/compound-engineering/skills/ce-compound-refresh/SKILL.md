@@ -46,7 +46,7 @@ The workflow is **side-effect-free** — it returns the rebuilt body and a term-
 3. Read `workflows/concepts-rebuild-fanout.generated.js` (co-located; resolved relative to this skill).
 4. Invoke the Workflow tool with `script` set to that file's contents and `args`:
    - `subsystems` — the `[{ name, globs }]` list below (globs, **not** contents: the runtime has no filesystem; the dispatched agents Read their own files).
-   - `vocab_rules_path` — `references/concepts-vocabulary.md` (the agents Read the qualifying bar).
+   - `vocab_rules_path` — the **absolute** path to this skill's `references/concepts-vocabulary.md`, resolved from the skill's base directory (the dispatched agents Read it from the user's working directory, so a bare `references/...` path would not resolve).
    - `current_concepts_text` — the text from step 1, or `""`.
    - `run_id` — from step 2.
 5. The workflow returns `{ status, body, candidates, clusters, diff: { added, removed, changed }, rejected, counts, run_id }`. Apply it centrally:

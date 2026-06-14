@@ -116,24 +116,30 @@ describe("assembleConceptsWorkflow fails closed on malformed sources", () => {
 
   test("throws when the module lacks a strippable trailing export", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "concepts-build-noexport-"))
-    await mkdir(path.join(root, WF), { recursive: true })
-    await writeFile(path.join(root, WF, "concepts-synthesis.js"), "function dedupeTerms() {}\n", "utf8")
-    await writeFile(
-      path.join(root, WF, "concepts-rebuild-fanout.js"),
-      "export const meta = {};\n/* __MERGE_MODULE__ */\n",
-      "utf8",
-    )
-    await expect(assembleConceptsWorkflow(root)).rejects.toThrow(/trailing `export/)
-    await rm(root, { recursive: true, force: true })
+    try {
+      await mkdir(path.join(root, WF), { recursive: true })
+      await writeFile(path.join(root, WF, "concepts-synthesis.js"), "function dedupeTerms() {}\n", "utf8")
+      await writeFile(
+        path.join(root, WF, "concepts-rebuild-fanout.js"),
+        "export const meta = {};\n/* __MERGE_MODULE__ */\n",
+        "utf8",
+      )
+      await expect(assembleConceptsWorkflow(root)).rejects.toThrow(/trailing `export/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 
   test("throws when the merge-module marker count is not exactly one", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "concepts-build-marker-"))
-    await mkdir(path.join(root, WF), { recursive: true })
-    await writeFile(path.join(root, WF, "concepts-synthesis.js"), "function f() {}\nexport { f };\n", "utf8")
-    await writeFile(path.join(root, WF, "concepts-rebuild-fanout.js"), "export const meta = {};\n// no marker\n", "utf8")
-    await expect(assembleConceptsWorkflow(root)).rejects.toThrow(/marker must appear exactly once/)
-    await rm(root, { recursive: true, force: true })
+    try {
+      await mkdir(path.join(root, WF), { recursive: true })
+      await writeFile(path.join(root, WF, "concepts-synthesis.js"), "function f() {}\nexport { f };\n", "utf8")
+      await writeFile(path.join(root, WF, "concepts-rebuild-fanout.js"), "export const meta = {};\n// no marker\n", "utf8")
+      await expect(assembleConceptsWorkflow(root)).rejects.toThrow(/marker must appear exactly once/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })
 

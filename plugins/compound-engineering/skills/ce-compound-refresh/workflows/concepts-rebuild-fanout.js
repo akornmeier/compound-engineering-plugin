@@ -32,7 +32,7 @@
 // Inputs (args), produced by the orchestrator (Date.now() is unavailable in the
 // runtime, so run_id is minted in the orchestrator — live-boundary contract 6,
 // here only for traceability since CONCEPTS.md carries no date field):
-//   subsystems          [{name, globs}]  the ~7 repo subsystems to fan out over
+//   subsystems          [{name, globs}]  the repo subsystems to fan out over (the fixed list maintained in SKILL.md)
 //   vocab_rules_path    string  path to concepts-vocabulary.md (agents Read it)
 //   current_concepts_text string  the current CONCEPTS.md text, "" if absent (bootstrap-create)
 //   run_id              string  path-safe [A-Za-z0-9_-]+, for traceability
