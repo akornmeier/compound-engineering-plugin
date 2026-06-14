@@ -434,6 +434,14 @@ def cmd_merge(args) -> NoReturn:
             envelope["warnings"] = comment_warnings
         emit(envelope)
 
+    # Teardown the staging worktree BEFORE merging. `gh pr merge --delete-branch`
+    # deletes the LOCAL branch too, and that local delete fails while the worktree
+    # still pins the branch — turning a SUCCESSFUL remote merge into a non-zero gh
+    # exit, misreported below as awaiting_attention. Validation and the checks
+    # watch above already used the worktree, so it is no longer needed here.
+    if wt_dir.exists():
+        run_cmd(["git", "worktree", "remove", "--force", str(wt_dir)])
+
     # Merge.
     merge_proc = run_cmd(
         ["gh", "pr", "merge", str(pr_number), "--squash", "--delete-branch"]
@@ -444,10 +452,6 @@ def cmd_merge(args) -> NoReturn:
             "pr": pr_number,
             "detail": merge_proc.stderr.strip()[:300] or "gh pr merge failed",
         })
-
-    # Teardown worktree (wt_dir resolved above for validation).
-    if wt_dir.exists():
-        run_cmd(["git", "worktree", "remove", "--force", str(wt_dir)])
 
     emit({"status": "merged", "pr": pr_number, "run_id": run_id})
 
