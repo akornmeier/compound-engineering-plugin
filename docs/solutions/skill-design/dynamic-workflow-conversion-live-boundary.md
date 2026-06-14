@@ -1,7 +1,7 @@
 ---
 module: compound-engineering dynamic-workflow conversions
 date: 2026-06-04
-last_updated: 2026-06-11
+last_updated: 2026-06-14
 problem_type: architecture_pattern
 component: tooling
 severity: high
@@ -9,6 +9,7 @@ applies_when:
   - "Converting a fan-out-heavy skill step (persona dispatch, merge, validation) to a Claude Code dynamic workflow"
   - "Authoring any Workflow-tool script that dispatches ce-* subagents or consumes args"
   - "A workflow needs to parse a file whose contents the runtime cannot read (the orchestrator must pass the text in args)"
+  - "Dispatched agents write per-item artifacts to a scratch dir the orchestrator reads back (the orchestrator must create that dir before dispatch)"
   - "Defining the inline agent() output schema a workflow dispatches against"
   - "A workflow-fed artifact needs a timestamp or date field (the runtime cannot mint one)"
 tags:
@@ -58,6 +59,8 @@ agent(prompt, { agentType, schema })
 ```
 
 **4. The Workflow runtime has no filesystem access — pass file *contents*, not just paths.** The workflow script runs in a sandbox with no `fs`; only the agents it dispatches have file tools. So a workflow that must parse a file (e.g. `parsePlanUnits(planText)`) cannot read that file itself — the orchestrator has to read it in its own context and pass the **text** in args. In `ce-verify-work` the orchestrator passes both `plan_text` (the contents, for the workflow to parse) and `plan_path` (the absolute path, for the dispatched classifier agents to Read for full context, since they can). Passing only the path makes the workflow's parse step silently see nothing — another empty-output failure that every static test passes.
+
+**4a. Write-side corollary: the orchestrator must create the scratch dir the dispatched agents write into.** The no-filesystem rule cuts the other way for output, too. When the dispatched agents write per-item analysis to a run-scoped scratch dir (e.g. `/tmp/compound-engineering/<skill>/$RUN_ID/...`) that the orchestrator reads back to apply edits, *neither* the workflow runtime (no `fs`) *nor* the agents reliably create that directory. The orchestrator must mint the run id and `mkdir -p` the dir **in its own context, before invoking the workflow**. Omit it and the agents' writes fail (or land nowhere the orchestrator looks), the read-back is empty, and the central edits are silently dropped while the run still reports success — the same invisible-to-static-tests, silent-degraded class as the read side. `ce-compound-refresh`'s corpus-audit workflow learned this in review (PR #29): SKILL.md step 2 now mints `RUN_ID`/`TODAY` and `mkdir -p`s the run dir before dispatch, matching the other workflow-accelerated skills.
 
 **5. Keep the inline `agent()` output schema minimal — no conditional JSON-schema keywords.** A schema the structured-output layer rejects or silently mishandles makes `agent()` fail or return malformed output — the same silent-empty/degraded class. A code-review suggestion to mirror a reference schema's conditional `allOf`/`if`/`then` ("evidence required for done/drifted") into the workflow's *inline* schema would have introduced exactly this risk: the live smoke had only validated the minimal schema shape. Keep the inline schema to shapes a live run has proven (`type`, `required`, `enum`, `items`); enforce richer contracts **deterministically in the roll-up/merge module** — drop and **log** non-conforming entries — and keep the full conditional contract in the `references/` JSON schema for docs and the prose fallback. Static tests only check the schema object is well-formed JS, never that the runtime accepts it.
 
