@@ -151,6 +151,22 @@ if [ "$sub" = "pr" ]; then
       echo "merge failed" >&2
       exit 1
     fi
+    # Faithfully emulate "gh pr merge --delete-branch": the remote merge
+    # succeeds, but the LOCAL branch delete fails while a worktree still pins
+    # the capture branch (real gh/git behavior). Without this the local-delete
+    # step is invisible and the teardown-before-merge ordering cannot be tested.
+    # Only git + bash builtins here (restricted PATH has no grep).
+    for arg in "$@"; do
+      if [ "$arg" = "--delete-branch" ]; then
+        wt_out="$(git worktree list --porcelain 2>/dev/null)"
+        case "$wt_out" in
+          *"branch refs/heads/learning-capture/"*)
+            echo "failed to delete local branch: used by worktree" >&2
+            exit 1
+            ;;
+        esac
+      fi
+    done
     exit 0
   fi
   if [ "$pr_sub" = "comment" ]; then
@@ -715,6 +731,42 @@ describe("stage-captures: merge", () => {
     expect(log).toContain("--delete-branch")
 
     fs.rmSync(validator, { force: true })
+  })
+
+  // Regression: the staging worktree must be torn down BEFORE `gh pr merge
+  // --delete-branch`. If the worktree still pins the capture branch when gh
+  // tries to delete it locally, a SUCCESSFUL remote merge is misreported as
+  // awaiting_attention (observed on the real run that produced PR #31). The
+  // fake gh shim faithfully fails the local delete while a worktree pins the
+  // branch, so a buggy (merge-before-teardown) ordering yields awaiting_attention.
+  test("merge tears down worktree before delete-branch → merged, worktree removed", async () => {
+    const runId = uniqueRunId()
+    const openEnv = await doOpen(runId, 7)
+    expect(openEnv.status).toBe("worktree_open")
+    const wtPath: string = openEnv.worktree_path
+
+    const validator = makeValidator(0)
+
+    const { envelope, exitCode } = await run({
+      subcmd: "merge",
+      args: [
+        "--run-id", runId,
+        "--pr", "99",
+        "--validator", validator,
+        "--timeout", "5",
+      ],
+    })
+
+    // The fix: a successful remote merge is reported as merged, not
+    // awaiting_attention, because the worktree was removed before the
+    // --delete-branch local deletion ran (the shim fails that delete while a
+    // worktree pins the capture branch).
+    expect(exitCode).toBe(0)
+    expect(envelope.status).toBe("merged")
+    expect(fs.existsSync(wtPath)).toBe(false)
+
+    fs.rmSync(validator, { force: true })
+    await run({ subcmd: "teardown", args: ["--run-id", runId] })
   })
 
   test("validator ok + checks red → awaiting_attention + comment recorded", async () => {
