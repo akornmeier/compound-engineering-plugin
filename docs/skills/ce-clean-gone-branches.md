@@ -2,7 +2,7 @@
 
 > Delete local branches whose remote tracking branch has been deleted, including any associated worktrees.
 
-`ce-clean-gone-branches` is the **branch-hygiene** skill. After PRs merge upstream, the remote tracking branches go away — but the local branches stick around indefinitely, cluttering `git branch` and inflating `git fetch` time. This skill discovers those orphaned local branches via `git fetch --prune` + `git branch -vv` parsing, presents the list, asks for confirmation, then deletes them — including any associated worktrees.
+`ce-clean-gone-branches` is the **branch-hygiene** skill. After PRs merge upstream, the remote tracking branches go away — but the local branches stick around indefinitely, cluttering `git branch` and inflating `git fetch` time. This skill discovers those orphaned local branches via `git fetch --prune` + `git branch -vv` parsing, classifies each as merged or unmerged with a squash-aware content check, presents the list grouped by merge status, asks for confirmation, then deletes them — including any associated worktrees.
 
 A simple, high-frequency utility. Run it whenever your branch list feels noisy.
 
@@ -15,7 +15,7 @@ A simple, high-frequency utility. Run it whenever your branch list feels noisy.
 | What does it do? | Discovers local branches whose remote tracking branch is `: gone]`, then deletes them on confirmation (worktrees first, then branches) |
 | When to use it | "Clean up branches", "delete gone branches", "prune local branches" — periodic branch-list hygiene |
 | What it produces | Removed worktrees, deleted local branches; nothing committed |
-| Scope | Yes-or-no on the entire list — no per-branch picking |
+| Scope | Group-level decision (merged set vs unmerged set) — no per-branch picking |
 
 ---
 
@@ -33,11 +33,11 @@ After PRs merge, local branches accumulate:
 
 `ce-clean-gone-branches` runs cleanup in three stages:
 
-- **Discovery** — `git fetch --prune` to refresh remote state, then parse `git branch -vv` for `: gone]` markers
-- **Confirmation** — show the full list, ask yes-or-no on the entire list (no per-branch picking)
-- **Deletion** — for each branch, remove its worktree first if one exists, then `git branch -D`
+- **Discovery & classification** — `git fetch --prune` to refresh remote state, parse `git branch -vv` for `: gone]` markers, then classify each branch as merged or unmerged via a squash-aware content check
+- **Confirmation** — show the list grouped by merge status; a `gone` remote alone does not prove the work landed, so unmerged branches are gated separately from the safe set (no per-branch picking)
+- **Deletion** — for each confirmed branch, remove its worktree first if one exists, then `git branch -D`
 
-A simple all-or-nothing decision keeps the skill fast. If you only want some branches gone, decline and use `git branch -D` directly for the ones you actually want.
+Grouping by merge status keeps the common case fast — when everything is merged, it's still one yes — while protecting genuinely unmerged work from a blanket yes.
 
 ---
 
@@ -51,14 +51,13 @@ The skill runs `git fetch --prune` first to refresh local knowledge of remote st
 
 For each branch slated for deletion, the skill checks `git worktree list` for an associated worktree. If one exists and isn't the main repo root, it's removed first via `git worktree remove --force` before the branch itself is deleted. This avoids the "cannot delete branch — checked out in worktree" error that bare `git branch -D` would hit.
 
-### 3. All-or-nothing confirmation
+### 3. Squash-aware merge-safety classification
 
-The user sees the full list and answers yes or no on the entire list. The skill **doesn't** offer multi-select or per-branch choices. Two reasons:
+A `gone` remote means the upstream branch was deleted — usually after a merge, but not always, and the local branch may also carry commits made after the PR merged. So the skill verifies content rather than trusting the `gone` marker alone. For each branch it synthesizes the branch's combined diff as a single commit atop the merge-base, then patch-id matches it against the default branch with `git cherry`.
 
-- The list is usually small (5-20 branches); the cost of seeing them all and saying "yes" is low
-- A multi-select adds UI overhead that doesn't pay off for a routine cleanup task
+This is **squash-aware**, which the naive checks are not: a squash merge collapses the branch into one new commit with a different SHA, so `git branch -d`, `git branch --merged`, and a raw `git cherry` all report a squash-merged branch as unmerged. The synthetic-commit technique reconstructs the same combined diff the squash produced, so its patch-id matches and the branch classifies as **merged**. Branches with no patch-equivalent in the default branch classify as **unmerged** — and any failure falls to unmerged, the safe default for a deletion tool.
 
-If the user wants finer control, declining and running `git branch -D <specific-branch>` is fast.
+The confirmation is then group-level: merged branches are presented as safe, unmerged branches are gated separately, and the skill never folds unmerged work into a blanket yes. It still **doesn't** offer per-branch multi-select — the decision is merged-set vs unmerged-set, not branch-by-branch.
 
 ### 4. Reports as it goes
 
@@ -70,25 +69,30 @@ While deleting, the skill prints each action — "Removed worktree: ...", "Delet
 
 You haven't cleaned local branches in a while. You invoke `/ce-clean-gone-branches`.
 
-The skill runs `bash scripts/clean-gone`, which fetches with prune and parses `git branch -vv`. Output: 5 gone branches.
+The skill runs `bash scripts/clean-gone`, which fetches with prune, parses `git branch -vv`, and classifies each branch. Output: 5 gone branches, 4 already merged and 1 with commits not in the default branch.
 
 ```text
-These local branches have been deleted from the remote:
+These local branches have no remote (deleted upstream):
 
+Already merged into the default branch -- safe to delete:
   - feat/notification-mute
   - fix/auth-redirect
   - refactor/extract-service
   - chore/upgrade-deps
+
+⚠ NOT merged -- deleting permanently loses these commits:
   - experiment/new-clustering
 
-Delete all of them? (y/n)
+Delete only the merged branches, delete all (including unmerged), or cancel?
 ```
 
-You answer yes. The skill processes each:
+You choose "delete only the merged branches". The skill processes each:
 
 - `feat/notification-mute` has a worktree at `.worktrees/feat-notification-mute`. Remove worktree first: ✓. Delete branch: ✓.
 - `fix/auth-redirect` no worktree. Delete branch: ✓.
 - ...
+
+`experiment/new-clustering` is kept — it wasn't in the set you confirmed.
 
 Final summary:
 
@@ -98,9 +102,8 @@ Deleted branch: feat/notification-mute
 Deleted branch: fix/auth-redirect
 Deleted branch: refactor/extract-service
 Deleted branch: chore/upgrade-deps
-Deleted branch: experiment/new-clustering
 
-Cleaned up 5 branches.
+Cleaned up 4 branches. Kept 1 unmerged: experiment/new-clustering.
 ```
 
 ---
@@ -145,10 +148,10 @@ The skill discovers, asks, and deletes. No flags, no selection — just yes or n
 
 | Step | Action |
 |------|--------|
-| 1 | Run `bash scripts/clean-gone` (fetches with prune, parses for `: gone]`) |
-| 2 | Present the list of stale branches; ask yes/no on the entire list |
+| 1 | Run `bash scripts/clean-gone` (fetches with prune, parses for `: gone]`, classifies each as `merged`/`unmerged`) |
+| 2 | Present the list grouped by merge status; gate the unmerged set separately from the safe set |
 | 3 | For each confirmed branch: remove worktree if present, then `git branch -D` |
-| 4 | Report results as deletions happen; final summary with count |
+| 4 | Report results as deletions happen; final summary with count and any kept unmerged branches |
 
 If the script outputs `__NONE__`, the skill reports that no stale branches were found and stops.
 
@@ -159,8 +162,11 @@ If the script outputs `__NONE__`, the skill reports that no stale branches were 
 **What's a "gone" branch?**
 A local branch whose remote tracking branch was deleted upstream (typically because the PR merged and GitHub deleted the source branch). `git branch -vv` shows `: gone]` next to such branches.
 
-**Why all-or-nothing instead of per-branch picking?**
-Because the list is usually small and reviewing them all takes seconds. A multi-select UI adds friction for a high-frequency task. If you need surgical control, decline and use `git branch -D <name>` for specific branches.
+**Why group by merge status instead of per-branch picking?**
+The decision that matters for safety is merged-vs-unmerged, not branch-by-branch. Grouping surfaces that distinction (and gates unmerged work) while keeping the common all-merged case to a single yes. A full per-branch multi-select adds friction for a high-frequency task. If you need surgical control, decline and use `git branch -D <name>` for specific branches.
+
+**How does it know a branch is "merged" if its commits aren't in the default branch?**
+Squash merges replace a branch's commits with one new commit, so ancestry checks (`git branch -d`, `--merged`) and a raw `git cherry` all see the branch as unmerged. The skill instead reconstructs the branch's combined diff as a single commit on the merge-base and patch-id matches it against the default branch — so squash-merged branches are correctly recognized as merged. Anything it can't match falls to "unmerged" so work is never dropped silently.
 
 **Why does it remove the worktree before deleting the branch?**
 Because `git branch -D` on a checked-out branch (in a worktree) fails. The skill removes the worktree first to avoid that error.
