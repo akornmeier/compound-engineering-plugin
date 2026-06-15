@@ -140,7 +140,7 @@ Direct invocation with no arguments:
 
 - `/ce-clean-gone-branches`
 
-The skill discovers, asks, and deletes. No flags, no selection — just yes or no on the full list.
+The skill discovers, classifies, asks, and deletes. No flags — the decision is group-level (merged set vs unmerged set): one yes when everything is merged, or a choice that gates unmerged branches separately when any exist.
 
 ---
 

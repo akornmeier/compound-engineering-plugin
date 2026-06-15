@@ -37,10 +37,17 @@ default_ref=$(resolve_default_ref)
 # as one commit, so the patch-ids match ("-" prefix) even though the SHAs
 # differ. Any failure or a "+" prefix is treated as unmerged (the safe default
 # for a deletion tool -- warn rather than silently drop work).
+#
+# The synthetic commit is throwaway (only its patch-id is read), so give it a
+# fixed identity. Without this, `git commit-tree` fails in environments that
+# have no user.name/user.email and no auto-detectable identity (fresh CI), which
+# would silently downgrade a genuinely-merged branch to "unmerged".
 is_merged() {
   local branch="$1" merge_base synthetic
   merge_base=$(git merge-base "$default_ref" "$branch" 2>/dev/null) || return 1
-  synthetic=$(git commit-tree "$(git rev-parse "$branch^{tree}")" -p "$merge_base" -m _ 2>/dev/null) || return 1
+  synthetic=$(GIT_AUTHOR_NAME=clean-gone GIT_AUTHOR_EMAIL=clean-gone@local \
+    GIT_COMMITTER_NAME=clean-gone GIT_COMMITTER_EMAIL=clean-gone@local \
+    git commit-tree "$(git rev-parse "$branch^{tree}")" -p "$merge_base" -m _ 2>/dev/null) || return 1
   case "$(git cherry "$default_ref" "$synthetic" 2>/dev/null)" in
     -*) return 0 ;;
     *)  return 1 ;;
