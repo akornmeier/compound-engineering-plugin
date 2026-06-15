@@ -9,6 +9,13 @@ All notable changes to the compound-engineering plugin will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.14.0](https://github.com/akornmeier/compound-engineering-plugin/compare/compound-engineering-v3.13.1...compound-engineering-v3.14.0) (2026-06-15)
+
+
+### Features
+
+* **compound-refresh:** CONCEPTS.md rebuild dynamic workflow ([#34](https://github.com/akornmeier/compound-engineering-plugin/issues/34)) ([810bebe](https://github.com/akornmeier/compound-engineering-plugin/commit/810bebe8859708ee5f96a69d584679c04fa40c49))
+
 ## [3.13.1](https://github.com/akornmeier/compound-engineering-plugin/compare/compound-engineering-v3.13.0...compound-engineering-v3.13.1) (2026-06-14)
 
 
