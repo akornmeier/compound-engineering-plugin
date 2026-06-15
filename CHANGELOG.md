@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.14.0](https://github.com/akornmeier/compound-engineering-plugin/compare/cli-v3.13.1...cli-v3.14.0) (2026-06-15)
+
+
+### Features
+
+* **compound-refresh:** CONCEPTS.md rebuild dynamic workflow ([#34](https://github.com/akornmeier/compound-engineering-plugin/issues/34)) ([810bebe](https://github.com/akornmeier/compound-engineering-plugin/commit/810bebe8859708ee5f96a69d584679c04fa40c49))
+
 ## [3.13.1](https://github.com/akornmeier/compound-engineering-plugin/compare/cli-v3.13.0...cli-v3.13.1) (2026-06-14)
 
 
