@@ -81,8 +81,8 @@ The failure mode this prevents (the original C0 prose had exactly this latent bu
 
 ## Related
 
-- `dynamic-workflow-conversion-live-boundary.md` — the runtime contracts this workflow must satisfy (args-as-JSON-string, no silent dispatch swallow, no filesystem in the runtime, mandatory live smoke gate). This pattern is the *safety design*; that doc is the *runtime plumbing*.
-- `workflow-fallback-parity-via-canonical-module.md` — the canonical-module + build-time-inline + freshness-test corollary, documented in full.
-- `../skill-design/validation-gate-fail-closed-posture.md` — per-shade validation is a scope-containment specialization of fail-closed posture.
-- `../skill-design/verbatim-copy-grouped-projection-from-script.md` — consume the diff envelope verbatim; never re-derive groups from the flat source.
-- `../skill-design/loop-until-dry-counts-new-entities-not-facets.md` and `../skill-design/collision-resistant-artifact-names-in-fanout.md` — sibling learnings from the same `ce-compound-refresh` dynamic-workflow family (the B1 corpus-audit conversion).
+- `docs/solutions/skill-design/dynamic-workflow-conversion-live-boundary.md` — the runtime contracts this workflow must satisfy (args-as-JSON-string, no silent dispatch swallow, no filesystem in the runtime, mandatory live smoke gate). This pattern is the *safety design*; that doc is the *runtime plumbing*.
+- `docs/solutions/architecture-patterns/workflow-fallback-parity-via-canonical-module.md` — the canonical-module + build-time-inline + freshness-test corollary, documented in full.
+- `docs/solutions/skill-design/validation-gate-fail-closed-posture.md` — per-shade validation is a scope-containment specialization of fail-closed posture.
+- `docs/solutions/skill-design/verbatim-copy-grouped-projection-from-script.md` — consume the diff envelope verbatim; never re-derive groups from the flat source.
+- `docs/solutions/skill-design/loop-until-dry-counts-new-entities-not-facets.md` and `docs/solutions/skill-design/collision-resistant-artifact-names-in-fanout.md` — sibling learnings from the same `ce-compound-refresh` dynamic-workflow family (the B1 corpus-audit conversion).
